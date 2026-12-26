@@ -183,3 +183,37 @@ def controlled(summary):
     ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.01),
               frameon=False, ncol=2, fontsize=12, labelcolor=INK)
     return fig
+
+
+def formation_example(sessions):
+    """Compare role graphs on either side of the detected K League changes."""
+    from .detect import Settings, partition
+
+    fig = canvas("Two formation changes in the authors’ sample",
+                 "Activity 17985   /   Team-centred mean positions, attacking to the right. Stronger links occur more often.",
+                 "Kim et al. (2022)   /   Formation names and reference minutes come from expert tags. Role numbers are local to each half.")
+    labels = [("4-2-3-1", "4-3-3", 19), ("4-3-3", "4-4-2", 13)]
+    for i, (f, (before, after, minute)) in enumerate(zip(sessions, labels)):
+        log = []
+        periods = partition(f.graphs, "formation", Settings(), log)
+        if len(periods) != 2:
+            raise ValueError("This figure expects one detected change per half.")
+        start = .055 + .47 * i
+        fig.text(start, .748, f"Half {i+1}    /    {before}  →  {after}", color=INK,
+                 weight="bold", size=15)
+        fig.text(start, .69, f"Detected {clock(f.time[periods[1].start])}     Expert tag {minute}:00",
+                 color=GREY, size=12)
+        for j, period in enumerate(periods):
+            centres, graph = formation(f, period)
+            ax = axes(fig, [start + .22*j, .165, .20, .465])
+            ax.set(xticks=[], yticks=[], xlim=(-25, 25), ylim=(-33, 33), aspect="equal")
+            ax.set_facecolor("#F1F7F7")
+            ax.axvline(0, color=LINE)
+            for a, b in zip(*np.where(np.triu(graph) > .25)):
+                ax.plot(*centres[[a, b]].T, color=GREY, lw=graph[a, b] * 3, alpha=graph[a, b])
+            for role, (x, y) in enumerate(centres, 1):
+                ax.scatter(x, y, s=340, color=[BLUE, TEAL][j], edgecolor="white", zorder=3)
+                ax.text(x, y, str(role), ha="center", va="center", color="white",
+                        size=10, weight="bold", zorder=4)
+            ax.set_xlabel(["Before", "After"][j], color=INK, size=12, labelpad=8)
+    return fig

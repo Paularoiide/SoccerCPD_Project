@@ -4,6 +4,8 @@ MVA · Machine Learning for Time Series · Project 5.8
 
 **[Open the analysis notebook](SoccerCPD.ipynb)** to follow the experiment from tracking coordinates to tactical change points. It includes the results and five presentation figures. The Python modules implement the algorithms without an R runtime.
 
+**[Open the validation notebook](Validation.ipynb)** to see two annotated formation changes in the authors' sample, check the eight Metrica decisions and test five more games.
+
 ## Run locally
 
 Use Python 3.12 and run these commands from the repository root in PowerShell.
@@ -18,7 +20,26 @@ Open `SoccerCPD.ipynb` in VS Code with the Jupyter extension, select the new env
 
 The first run downloads the four tracking CSVs from [Metrica Sports, games 1 and 2](https://github.com/metrica-sports/sample-data/tree/e706dd506b360d69d9d123d5b8026e7294b13996/data) into `data/` (about 127 MB). For offline use, place those files directly in that folder with their original names. Later runs use the cache. Allow a few minutes. The graph scan uses quadratic memory in the number of retained seconds, so keep the one-second aggregation.
 
-The notebook writes high-resolution PNGs, vector PDFs and CSVs to `outputs/`. The Git history excludes local exports, downloaded matches and environments. The saved notebook is the single copy of the figures in the repository.
+Both notebooks write high-resolution PNGs, vector PDFs and CSVs to `outputs/`. The Git history excludes local exports, downloaded matches and environments. Figures are embedded in the saved notebooks.
+
+## Formation validation
+
+The [authors' published results](https://github.com/hyunsungkim-ds/soccercpd/blob/main/data/role_periods.csv) contain 864 formation periods in 809 team-halves. Counting distinct formation periods within each activity and half gives 755 halves without any detected change, 53 with one and one with two. These are algorithm outputs, not expert frequencies.
+
+The second notebook downloads the public K League activity 17985 (~51 MB) and optionally five [SkillCorner games](https://github.com/SkillCorner/opendata/tree/4340d274572876239c154c90bc507a9b3250a656/data) (~470 MB). The two Metrica games are shared with the main notebook. On activity 17985 the paper-based detector recovers both expert changes at the original threshold of 7.
+
+| Half | Expert formation tags | Expert minute | Our peak | Graph distance | Source-style check | Authors' tutorial |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| First | 4-2-3-1 → 4-3-3 | 19 | 18:40 | 7.703 | 18:10 | 18:10 |
+| Second | 4-3-3 → 4-4-2 | 13 | 14:26 | 7.483 | 13:00 | 13:00 |
+
+Times are relative to each half. The [expert annotations](https://github.com/hyunsungkim-ds/soccercpd/blob/main/data/role_tags_true.csv) supply the labels. The [authors' tutorial](https://github.com/hyunsungkim-ds/soccercpd/blob/main/tutorial.ipynb) and their published formation table differ on the first boundary (18:10 versus 17:40). The separate source-style check approximates the initial decision with lineup alignment, trimming, a 0.8 switch cutoff, adjustment to nearby substitutions and ten-second rounding. It still uses our complete-frame policy and regularization. The main analysis keeps the paper-based settings.
+
+The [sample regression test](tests/test_validation.py) also checks that the 30-observation block calibration retains both raw peaks. It runs once the K League file is cached.
+
+None of the 20 SkillCorner team-halves passes the formation distance test. Broadcast tracking includes extrapolated positions and gaps. Complete seconds cover 63–85% of each half before switch filtering. These matches and Metrica lack expert formation-change annotations, so the results cannot establish accuracy. The annotated sample was selected as a positive control.
+
+For an optional independent numerical check, run the validation notebook, extract [gSeg 1.0 from CRAN](https://cran.r-project.org/src/contrib/Archive/gSeg/) and run `Rscript tests/compare_gseg.R path/to/gSeg/R`. With identical input sequences, all 16 Metrica initial peak indices agree with R. Maximum absolute score error is below 0.000001. This check covers the scan alone.
 
 ## Findings
 
@@ -38,6 +59,8 @@ These are controlled tests of RoleCPD after role extraction. They do not measure
 | File | Purpose |
 | --- | --- |
 | [data.py](soccercpd/data.py) | Download, normalize orientation and track replacements |
+| [external.py](soccercpd/external.py) | Read the pinned K League sample and SkillCorner tracking |
+| [validation.py](soccercpd/validation.py) | Audit formation decisions and compare implementation choices |
 | [roles.py](soccercpd/roles.py) | Gaussian hard EM, Hungarian assignment, Delaunay graphs and cross-half alignment |
 | [scan.py](soccercpd/scan.py) | Average graph, generalized edge-count statistic, analytical and block tails |
 | [detect.py](soccercpd/detect.py) | Recursive FormCPD and RoleCPD, modal assignments and temporary permutations |
